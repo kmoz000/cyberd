@@ -1,0 +1,167 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="grid">
+    <!-- System Info -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">System Information</span>
+        </div>
+        <table style="width: 100%; color: var(--text-secondary); font-size: 0.875rem;">
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px;">CyberD Version</td>
+                <td style="padding: 8px; color: var(--text-primary);">cyberd-1.0.0</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px;">Web Server</td>
+                <td style="padding: 8px; color: var(--text-primary);">http://192.168.225.1:8080</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px;">AT Socket</td>
+                <td style="padding: 8px; color: var(--text-primary);">/tmp/cyberd.sock</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px;">Serial Port</td>
+                <td style="padding: 8px; color: var(--text-primary);">/dev/ttyOUT2</td>
+            </tr>
+            <tr>
+                <td style="padding: 8px;">Install Path</td>
+                <td style="padding: 8px; color: var(--text-primary);">/usrdata/cyberd</td>
+            </tr>
+        </table>
+    </div>
+
+    <!-- Services Status -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Services Status</span>
+            <button class="btn btn-secondary" onclick="refreshServices()">Refresh</button>
+        </div>
+        <div id="servicesList">
+            <div style="padding: 8px; border-bottom: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-secondary);">cyberd (AT Queue)</span>
+                    <span style="color: var(--success);">● Running</span>
+                </div>
+            </div>
+            <div style="padding: 8px; border-bottom: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-secondary);">cyberd-web</span>
+                    <span style="color: var(--success);">● Running</span>
+                </div>
+            </div>
+            <div style="padding: 8px; border-bottom: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-secondary);">ssh</span>
+                    <span style="color: var(--text-secondary);">○ Stopped</span>
+                </div>
+            </div>
+            <div style="padding: 8px;">
+                <div style="display: flex; justify-content: space-between;">
+                    <span style="color: var(--text-secondary);">entware</span>
+                    <span style="color: var(--text-secondary);">○ Not Installed</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- AT Commands Reference -->
+<div class="card" style="margin-top: 24px;">
+    <div class="card-header">
+        <span class="card-title">AT Commands Reference</span>
+    </div>
+    <div style="overflow-x: auto;">
+        <table style="width: 100%; color: var(--text-secondary); font-size: 0.875rem;">
+            <thead>
+                <tr style="border-bottom: 2px solid var(--border);">
+                    <th style="padding: 12px; text-align: left; color: var(--accent);">Command</th>
+                    <th style="padding: 12px; text-align: left; color: var(--accent);">Description</th>
+                    <th style="padding: 12px; text-align: left; color: var(--accent);">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: 12px; font-family: monospace;">AT+CFUN=1,1</td>
+                    <td style="padding: 12px;">Restart modem</td>
+                    <td style="padding: 12px;"><button class="btn btn-secondary" style="padding: 4px 12px; font-size: 0.75rem;" onclick="sendAT('AT+CFUN=1,1')">Run</button></td>
+                </tr>
+                <tr style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: 12px; font-family: monospace;">AT+CFUN=0</td>
+                    <td style="padding: 12px;">Airplane mode</td>
+                    <td style="padding: 12px;"><button class="btn btn-secondary" style="padding: 4px 12px; font-size: 0.75rem;" onclick="sendAT('AT+CFUN=0')">Run</button></td>
+                </tr>
+                <tr style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: 12px; font-family: monospace;">AT+CFUN=1</td>
+                    <td style="padding: 12px;">Full functionality</td>
+                    <td style="padding: 12px;"><button class="btn btn-secondary" style="padding: 4px 12px; font-size: 0.75rem;" onclick="sendAT('AT+CFUN=1')">Run</button></td>
+                </tr>
+                <tr style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: 12px; font-family: monospace;">AT+CGACT=1,1</td>
+                    <td style="padding: 12px;">Activate PDP context</td>
+                    <td style="padding: 12px;"><button class="btn btn-secondary" style="padding: 4px 12px; font-size: 0.75rem;" onclick="sendAT('AT+CGACT=1,1')">Run</button></td>
+                </tr>
+                <tr style="border-bottom: 1px solid var(--border);">
+                    <td style="padding: 12px; font-family: monospace;">AT+QPRTPREF=1</td>
+                    <td style="padding: 12px;">5G SA preferred</td>
+                    <td style="padding: 12px;"><button class="btn btn-secondary" style="padding: 4px 12px; font-size: 0.75rem;" onclick="sendAT('AT+QPRTPREF=1')">Run</button></td>
+                </tr>
+                <tr>
+                    <td style="padding: 12px; font-family: monospace;">AT+QNWPREFCFG="mode_pref",NR5G</td>
+                    <td style="padding: 12px;">Lock to 5G only</td>
+                    <td style="padding: 12px;"><button class="btn btn-secondary" style="padding: 4px 12px; font-size: 0.75rem;" onclick="sendAT('AT+QNWPREFCFG=\"mode_pref\",NR5G')">Run</button></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Logs -->
+<div class="card" style="margin-top: 24px;">
+    <div class="card-header">
+        <span class="card-title">Recent Logs</span>
+        <button class="btn btn-secondary" onclick="refreshLogs()">Refresh</button>
+    </div>
+    <div class="terminal" id="logs" style="max-height: 300px; overflow-y: auto;">
+        <div style="color: var(--text-secondary);">Click Refresh to load logs...</div>
+    </div>
+</div>
+
+<script>
+async function refreshServices() {
+    // In real implementation, fetch from API
+    location.reload();
+}
+
+async function refreshLogs() {
+    const logs = document.getElementById('logs');
+    logs.innerHTML = '<div style="color: var(--text-secondary);">Loading...</div>';
+    
+    try {
+        const form = new FormData();
+        form.append('command', 'logread | tail -50');
+        
+        const res = await fetch('/api/at', { method: 'POST', body: form });
+        const data = await res.json();
+        logs.innerHTML = '<pre style="margin: 0;">' + data.response + '</pre>';
+    } catch (e) {
+        logs.innerHTML = '<div style="color: var(--danger);">Error: ' + e.message + '</div>';
+    }
+}
+
+async function sendAT(cmd) {
+    if (!confirm('Run command: ' + cmd + '?')) return;
+    
+    const form = new FormData();
+    form.append('command', cmd);
+    
+    try {
+        const res = await fetch('/api/at', { method: 'POST', body: form });
+        const data = await res.json();
+        alert('Response:\n' + data.response);
+    } catch (e) {
+        alert('Error: ' + e.message);
+    }
+}
+</script>
+{{end}}

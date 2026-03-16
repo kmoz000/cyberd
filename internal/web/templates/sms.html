@@ -1,0 +1,140 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="grid">
+    <!-- Send SMS -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Send SMS</span>
+        </div>
+        <form id="smsForm">
+            <div class="form-group">
+                <label class="form-label">To</label>
+                <input type="tel" class="form-input" id="smsTo" placeholder="+1234567890" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Message</label>
+                <textarea class="form-input" id="smsText" maxlength="160" required></textarea>
+                <small style="color: var(--text-secondary);"><span id="charCount">0</span>/160</small>
+            </div>
+            <button type="submit" class="btn btn-primary">Send SMS</button>
+        </form>
+        <div class="terminal" id="smsResult" style="margin-top: 16px; display: none;"></div>
+    </div>
+
+    <!-- SMS Inbox -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Inbox</span>
+            <button class="btn btn-secondary" onclick="loadSMS()">Refresh</button>
+        </div>
+        <div id="smsList" style="max-height: 400px; overflow-y: auto;">
+            <p style="color: var(--text-secondary); text-align: center; padding: 40px;">
+                Click Refresh to load messages
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('smsText').addEventListener('input', function() {
+    document.getElementById('charCount').textContent = this.value.length;
+});
+
+document.getElementById('smsForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const result = document.getElementById('smsResult');
+    result.style.display = 'block';
+    result.textContent = 'Sending...';
+    
+    const form = new FormData();
+    form.append('to', document.getElementById('smsTo').value);
+    form.append('text', document.getElementById('smsText').value);
+    
+    try {
+        const res = await fetch('/api/sms/send', {
+            method: 'POST',
+            body: form
+        });
+        const data = await res.json();
+        result.textContent = 'SMS sent to ' + data.to;
+        document.getElementById('smsForm').reset();
+        document.getElementById('charCount').textContent = '0';
+    } catch (err) {
+        result.textContent = 'Error: ' + err.message;
+    }
+});
+
+async function loadSMS() {
+    const list = document.getElementById('smsList');
+    list.innerHTML = '<p style="color: var(--text-secondary); text-align: center; padding: 40px;">Loading...</p>';
+    
+    try {
+        const res = await fetch('/api/sms/list');
+        const data = await res.json();
+        
+        // Parse CMGL response
+        const messages = parseCMGL(data.messages);
+        
+        if (messages.length === 0) {
+            list.innerHTML = '<p style="color: var(--text-secondary); text-align: center; padding: 40px;">No messages</p>';
+            return;
+        }
+        
+        list.innerHTML = messages.map(m => `
+            <div style="padding: 12px; border-bottom: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+                    <strong style="color: var(--accent);">${m.from}</strong>
+                    <span style="color: var(--text-secondary); font-size: 0.75rem;">${m.date}</span>
+                </div>
+                <p style="color: var(--text-primary); font-size: 0.875rem;">${m.text}</p>
+                <button class="btn btn-danger" style="padding: 4px 12px; font-size: 0.75rem; margin-top: 8px;" 
+                        onclick="deleteSMS(${m.index})">Delete</button>
+            </div>
+        `).join('');
+    } catch (e) {
+        list.innerHTML = '<p style="color: var(--danger); text-align: center; padding: 40px;">Error loading messages</p>';
+    }
+}
+
+function parseCMGL(raw) {
+    // Simple parser for +CMGL response
+    const messages = [];
+    const lines = raw.split('\n');
+    let current = null;
+    
+    for (const line of lines) {
+        if (line.startsWith('+CMGL:')) {
+            if (current) messages.push(current);
+            const parts = line.split(',');
+            current = {
+                index: parts[0].split(':')[1].trim(),
+                from: parts[2].replace(/"/g, ''),
+                date: parts[4].replace(/"/g, '') + ' ' + parts[5].replace(/"/g, ''),
+                text: ''
+            };
+        } else if (current && line.trim()) {
+            current.text += line.trim();
+        }
+    }
+    if (current) messages.push(current);
+    
+    return messages.reverse();
+}
+
+async function deleteSMS(index) {
+    if (!confirm('Delete this message?')) return;
+    
+    const form = new FormData();
+    form.append('index', index);
+    
+    await fetch('/api/sms/delete', {
+        method: 'POST',
+        body: form
+    });
+    
+    loadSMS();
+}
+</script>
+{{end}}

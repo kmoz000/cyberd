@@ -1,0 +1,117 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="grid">
+    <!-- Signal Card -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Signal Strength</span>
+            <div class="signal-bars">
+                <div class="signal-bar active"></div>
+                <div class="signal-bar active"></div>
+                <div class="signal-bar active"></div>
+                <div class="signal-bar"></div>
+            </div>
+        </div>
+        <div class="card-value">{{if .Signal}}{{.Signal}}{{else}}--{{end}}</div>
+        <p style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 8px;">
+            RSSI / BER
+        </p>
+    </div>
+
+    <!-- Network Card -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Network</span>
+        </div>
+        <div class="card-value" style="font-size: 1.5rem;">5G NSA</div>
+        <p style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 8px;">
+            Band n78, 20MHz
+        </p>
+    </div>
+
+    <!-- Temperature Card -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Temperature</span>
+        </div>
+        <div class="card-value" style="color: var(--warning);">45°C</div>
+        <p style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 8px;">
+            Normal range
+        </p>
+    </div>
+
+    <!-- Data Usage Card -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Data Usage</span>
+        </div>
+        <div class="card-value" style="font-size: 1.25rem;">12.4 GB</div>
+        <p style="color: var(--text-secondary); font-size: 0.875rem; margin-top: 8px;">
+            This session
+        </p>
+    </div>
+</div>
+
+<!-- Cell Info Card -->
+<div class="card" style="margin-top: 24px;">
+    <div class="card-header">
+        <span class="card-title">Serving Cell Information</span>
+        <button class="btn btn-secondary" onclick="refreshCellInfo()">Refresh</button>
+    </div>
+    <div class="terminal" id="cellInfo">
+{{if .CellInfo}}{{.CellInfo}}{{else}}+QENG: "servingcell","NOCONN","NR5G-SA","n78",632048,99,119,0,1,624192,63,6,0
++QENG: "NR5G-NSA",634240,201,118,-13,-92,-81,1{{end}}
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="card" style="margin-top: 24px;">
+    <div class="card-header">
+        <span class="card-title">Quick Actions</span>
+    </div>
+    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+        <button class="btn btn-secondary" onclick="sendAT('AT+CSQ')">Check Signal</button>
+        <button class="btn btn-secondary" onclick="sendAT('AT+QTEMP')">Check Temp</button>
+        <button class="btn btn-secondary" onclick="sendAT('AT+QENG=\"servingcell\"')">Cell Info</button>
+        <button class="btn btn-secondary" onclick="sendAT('AT+CFUN=1,1')">Restart Modem</button>
+        <button class="btn btn-danger" onclick="sendAT('AT+CFUN=0')">Airplane Mode</button>
+    </div>
+    <div class="terminal" style="margin-top: 16px;" id="quickResult"></div>
+</div>
+
+<script>
+async function sendAT(cmd) {
+    const result = document.getElementById('quickResult');
+    result.textContent = 'Sending: ' + cmd + '...';
+    
+    try {
+        const form = new FormData();
+        form.append('command', cmd);
+        
+        const res = await fetch('/api/at', {
+            method: 'POST',
+            body: form
+        });
+        
+        const data = await res.json();
+        result.textContent = '>' + cmd + '\n' + data.response;
+    } catch (e) {
+        result.textContent = 'Error: ' + e.message;
+    }
+}
+
+async function refreshCellInfo() {
+    const el = document.getElementById('cellInfo');
+    el.textContent = 'Refreshing...';
+    
+    try {
+        const res = await fetch('/api/cell/info');
+        const data = await res.json();
+        el.textContent = data.cell;
+    } catch (e) {
+        el.textContent = 'Error: ' + e.message;
+    }
+}
+</script>
+{{end}}

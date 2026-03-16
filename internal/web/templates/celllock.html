@@ -1,0 +1,139 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="grid">
+    <!-- Current Cell Info -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Current Serving Cell</span>
+            <button class="btn btn-secondary" onclick="refreshCellInfo()">Refresh</button>
+        </div>
+        <div class="terminal" id="cellInfo" style="min-height: 100px;">
+Loading...
+        </div>
+    </div>
+
+    <!-- Cell Lock -->
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Lock to Cell</span>
+        </div>
+        
+        <form id="cellLockForm">
+            <div class="form-group">
+                <label class="form-label">EARFCN (Frequency)</label>
+                <input type="number" class="form-input" id="earfcn" placeholder="e.g., 634240" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label">PCI (Physical Cell ID)</label>
+                <input type="number" class="form-input" id="pci" placeholder="e.g., 201" required>
+            </div>
+            <div style="display: flex; gap: 8px;">
+                <button type="submit" class="btn btn-primary">Lock to Cell</button>
+                <button type="button" class="btn btn-danger" onclick="unlockCell()">Unlock</button>
+            </div>
+        </form>
+        
+        <div class="terminal" id="lockResult" style="margin-top: 16px; display: none;"></div>
+    </div>
+</div>
+
+<!-- Neighbor Cells -->
+<div class="card" style="margin-top: 24px;">
+    <div class="card-header">
+        <span class="card-title">Neighbor Cells</span>
+        <button class="btn btn-secondary" onclick="refreshNeighbors()">Refresh</button>
+    </div>
+    <div class="terminal" id="neighborInfo" style="max-height: 300px; overflow-y: auto;">
+        Click Refresh to load neighbor cells
+    </div>
+</div>
+
+<script>
+// Load cell info on page load
+refreshCellInfo();
+
+async function refreshCellInfo() {
+    const el = document.getElementById('cellInfo');
+    el.textContent = 'Loading...';
+    
+    try {
+        const res = await fetch('/api/cell/info');
+        const data = await res.json();
+        el.textContent = data.cell;
+        
+        // Try to parse and fill form
+        parseAndFillForm(data.cell);
+    } catch (e) {
+        el.textContent = 'Error: ' + e.message;
+    }
+}
+
+async function refreshNeighbors() {
+    const el = document.getElementById('neighborInfo');
+    el.textContent = 'Loading...';
+    
+    try {
+        const form = new FormData();
+        form.append('command', 'AT+QENG="neighbourcell"');
+        
+        const res = await fetch('/api/at', { method: 'POST', body: form });
+        const data = await res.json();
+        el.textContent = data.response;
+    } catch (e) {
+        el.textContent = 'Error: ' + e.message;
+    }
+}
+
+function parseAndFillForm(cellData) {
+    // Parse +QENG response to extract EARFCN and PCI
+    // Format: +QENG: "servingcell","NOCONN","NR5G-SA","n78",632048,99,119,0,...
+    const match = cellData.match(/\+QENG:\s*"servingcell"[^,]+,[^,]+,[^,]+,[^,]+,(\d+),(\d+)/);
+    if (match) {
+        document.getElementById('earfcn').placeholder = 'Current: ' + match[1];
+        document.getElementById('pci').placeholder = 'Current: ' + match[2];
+    }
+}
+
+document.getElementById('cellLockForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const earfcn = document.getElementById('earfcn').value;
+    const pci = document.getElementById('pci').value;
+    const result = document.getElementById('lockResult');
+    
+    result.style.display = 'block';
+    result.textContent = 'Locking to cell: EARFCN=' + earfcn + ', PCI=' + pci + '...';
+    
+    try {
+        const form = new FormData();
+        form.append('earfcn', earfcn);
+        form.append('pci', pci);
+        
+        const res = await fetch('/api/cell/lock', {
+            method: 'POST',
+            body: form
+        });
+        const data = await res.json();
+        result.textContent = 'Cell locked\n' + data.resp;
+    } catch (e) {
+        result.textContent = 'Error: ' + e.message;
+    }
+});
+
+async function unlockCell() {
+    const result = document.getElementById('lockResult');
+    result.style.display = 'block';
+    result.textContent = 'Unlocking cell...';
+    
+    try {
+        const res = await fetch('/api/cell/unlock', { method: 'POST' });
+        const data = await res.json();
+        result.textContent = 'Cell unlocked\n' + data.resp;
+        document.getElementById('cellLockForm').reset();
+    } catch (e) {
+        result.textContent = 'Error: ' + e.message;
+    }
+}
+</script>
+{{end}}

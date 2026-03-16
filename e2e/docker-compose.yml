@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  cyberd-test:
+    build:
+      context: ..
+      dockerfile: e2e/Dockerfile
+    container_name: cyberd-e2e
+    privileged: true
+    cap_add:
+      - SYS_ADMIN
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+    volumes:
+      - ../build:/build:ro
+      - ./results:/results
+    ports:
+      - "18080:8080"
+    environment:
+      - CYBERD_TEST=1
+      - TERM=xterm
+    networks:
+      - cyberd-test
+    command: test
+
+  # Mock modem service (optional external mock)
+  mock-modem:
+    build:
+      context: .
+      dockerfile: docker/mock-modem.Dockerfile
+    container_name: cyberd-modem
+    ports:
+      - "12345:12345"
+      - "12346:12346"
+    networks:
+      - cyberd-test
+
+networks:
+  cyberd-test:
+    driver: bridge

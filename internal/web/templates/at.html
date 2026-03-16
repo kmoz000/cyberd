@@ -1,0 +1,172 @@
+{{template "base.html" .}}
+
+{{define "content"}}
+<div class="card">
+    <div class="card-header">
+        <span class="card-title">AT Command Terminal</span>
+        <div>
+            <button class="btn btn-secondary" onclick="clearTerminal()">Clear</button>
+            <button class="btn btn-secondary" onclick="saveHistory()">Save</button>
+        </div>
+    </div>
+    
+    <div class="terminal" id="terminal">
+        <div class="terminal-output" id="output">CyberD AT Terminal v1.0
+Connected to /dev/ttyOUT2
+Type AT commands below...
+</div>
+        <div style="display: flex; align-items: center;">
+            <span class="terminal-prompt">AT></span>
+            <input type="text" class="terminal-input" id="cmdInput" placeholder="Enter AT command..." autofocus>
+        </div>
+    </div>
+    
+    <div style="margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap;">
+        <button class="btn btn-secondary" onclick="quickCmd('AT')">AT</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+CSQ')">CSQ</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+QTEMP')">Temp</button>
+        <button class="btn btn-secondary" onclick="quickCmd('ATI')">Info</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+CGMI')">Vendor</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+CGMM')">Model</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+QENG=\"servingcell\"')">Cell</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+QENG=\"neighbourcell\"')">Neighbors</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+QCAINFO')">CA Info</button>
+        <button class="btn btn-secondary" onclick="quickCmd('AT+QMAPWAC=?')">WAN Mode</button>
+    </div>
+</div>
+
+<div class="grid" style="margin-top: 24px;">
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Common Commands</span>
+        </div>
+        <table style="width: 100%; color: var(--text-secondary); font-size: 0.875rem;">
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px; font-family: monospace;">AT+CFUN=1,1</td>
+                <td style="padding: 8px;">Restart modem</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px; font-family: monospace;">AT+CFUN=0</td>
+                <td style="padding: 8px;">Airplane mode</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px; font-family: monospace;">AT+CGACT=1,1</td>
+                <td style="padding: 8px;">Activate PDP</td>
+            </tr>
+            <tr style="border-bottom: 1px solid var(--border);">
+                <td style="padding: 8px; font-family: monospace;">AT+QPRTPREF=1</td>
+                <td style="padding: 8px;">Set 5G SA preferred</td>
+            </tr>
+            <tr>
+                <td style="padding: 8px; font-family: monospace;">AT+QNWPREFCFG="mode_pref",NR5G</td>
+                <td style="padding: 8px;">Lock to 5G only</td>
+            </tr>
+        </table>
+    </div>
+    
+    <div class="card">
+        <div class="card-header">
+            <span class="card-title">Command History</span>
+        </div>
+        <div id="history" style="max-height: 200px; overflow-y: auto; font-family: monospace; font-size: 0.875rem; color: var(--text-secondary);">
+            <p style="padding: 8px;">No commands yet</p>
+        </div>
+    </div>
+</div>
+
+<script>
+const output = document.getElementById('output');
+const input = document.getElementById('cmdInput');
+const history = document.getElementById('history');
+let commandHistory = [];
+let historyIndex = -1;
+
+input.addEventListener('keydown', async function(e) {
+    if (e.key === 'Enter') {
+        const cmd = this.value.trim();
+        if (!cmd) return;
+        
+        // Add to output
+        appendOutput('AT> ' + cmd);
+        
+        // Add to history
+        commandHistory.push(cmd);
+        historyIndex = commandHistory.length;
+        updateHistory();
+        
+        // Clear input
+        this.value = '';
+        
+        // Send command
+        try {
+            const form = new FormData();
+            form.append('command', cmd);
+            
+            const res = await fetch('/api/at', {
+                method: 'POST',
+                body: form
+            });
+            
+            const data = await res.json();
+            appendOutput(data.response);
+        } catch (e) {
+            appendOutput('ERROR: ' + e.message);
+        }
+        
+        // Scroll to bottom
+        document.getElementById('terminal').scrollTop = output.scrollHeight;
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (historyIndex > 0) {
+            historyIndex--;
+            this.value = commandHistory[historyIndex];
+        }
+    } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (historyIndex < commandHistory.length - 1) {
+            historyIndex++;
+            this.value = commandHistory[historyIndex];
+        } else {
+            historyIndex = commandHistory.length;
+            this.value = '';
+        }
+    }
+});
+
+function appendOutput(text) {
+    output.textContent += '\n' + text;
+}
+
+function quickCmd(cmd) {
+    input.value = cmd;
+    input.focus();
+}
+
+function clearTerminal() {
+    output.textContent = 'CyberD AT Terminal v1.0\nConnected to /dev/ttyOUT2';
+}
+
+function updateHistory() {
+    if (commandHistory.length === 0) {
+        history.innerHTML = '<p style="padding: 8px;">No commands yet</p>';
+        return;
+    }
+    
+    history.innerHTML = commandHistory.slice(-20).reverse().map((cmd, i) => 
+        `<div style="padding: 4px 8px; cursor: pointer;" onclick="quickCmd('${cmd.replace(/'/g, "\\'")}')">${commandHistory.length - i}. ${cmd}</div>`
+    ).join('');
+}
+
+function saveHistory() {
+    const blob = new Blob([output.textContent], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'at-log-' + new Date().toISOString().slice(0, 19).replace(/:/g, '-') + '.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+input.focus();
+</script>
+{{end}}
